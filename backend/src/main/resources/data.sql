@@ -6,12 +6,12 @@ WHERE a.email IS NULL
   AND NULLIF(to_jsonb(a) ->> 'user_id', '')::bigint = u.id;
 
 UPDATE users AS u
-SET role = COALESCE(NULLIF(to_jsonb(a) ->> 'role', ''), u.role, 'STUDENT')
+SET role = COALESCE(NULLIF(to_jsonb(a) ->> 'role', ''), u.role, 'USER')
 FROM accounts AS a
 WHERE a.email = u.email;
 
 UPDATE users
-SET role = 'STUDENT'
+SET role = 'USER'
 WHERE role IS NULL;
 
 ALTER TABLE users ALTER COLUMN role SET NOT NULL;

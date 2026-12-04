@@ -1,6 +1,5 @@
-package com.esd.project.controller;
+package com.esd.project.exception;
 
-import com.esd.project.exception.BaseException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
