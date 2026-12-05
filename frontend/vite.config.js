@@ -8,4 +8,10 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [react()],
+  server: {
+    proxy: {
+      '/auth': 'http://localhost:8080',
+      '/courses': 'http://localhost:8080',
+    },
+  },
 })
