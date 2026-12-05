@@ -31,7 +31,7 @@ public class User {
 
 	@Enumerated(EnumType.STRING)
 	@Column(name = "role", nullable = false, length = 50)
-	@ColumnDefault("'USER'")
+	@ColumnDefault("'STUDENT'")
 	private RoleType role;
 
 	protected User() {

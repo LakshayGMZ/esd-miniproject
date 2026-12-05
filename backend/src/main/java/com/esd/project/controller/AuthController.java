@@ -1,9 +1,9 @@
 package com.esd.project.controller;
 
 
-import com.esd.project.dto.GoogleIdTokenRequest;
 import com.esd.project.dto.LoginRequest;
 import com.esd.project.dto.LoginResponse;
+import com.esd.project.dto.SignupEmailRequest;
 import com.esd.project.dto.SignupGoogleRequest;
 import com.esd.project.dto.SignupResponse;
 import com.esd.project.service.AuthService;
@@ -26,17 +26,22 @@ public class AuthController {
 	}
 
 	@PostMapping("/signup/email")
-	public ResponseEntity<SignupResponse> signup(@Valid @RequestBody SignupGoogleRequest request) {
+	public ResponseEntity<SignupResponse> signup(@Valid @RequestBody SignupEmailRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(authService.signup(request));
 	}
 
-	@PostMapping("/login")
+	@PostMapping({"/login", "/login/email"})
 	public LoginResponse login(@Valid @RequestBody LoginRequest request) {
 		return authService.login(request);
 	}
 
+	@PostMapping("/login/google")
+	public LoginResponse googleLogin(@Valid @RequestBody SignupGoogleRequest request) {
+		return authService.googleLogin(request);
+	}
+
 	@PostMapping("/signup/google")
-	public LoginResponse google(@Valid @RequestBody GoogleIdTokenRequest request) {
+	public LoginResponse google(@Valid @RequestBody SignupGoogleRequest request) {
 		return authService.googleLoginOrSignup(request);
 	}
 }

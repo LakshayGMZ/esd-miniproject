@@ -7,7 +7,6 @@ public record LoginResponse(
 		String email,
 		RoleType role,
 		String accessToken,
-		String tokenType,
 		long expiresInSeconds,
 		String message
 ) {

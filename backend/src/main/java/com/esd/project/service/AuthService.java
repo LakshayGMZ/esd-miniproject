@@ -3,9 +3,9 @@ package com.esd.project.service;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
-import com.esd.project.dto.GoogleIdTokenRequest;
 import com.esd.project.dto.LoginRequest;
 import com.esd.project.dto.LoginResponse;
+import com.esd.project.dto.SignupEmailRequest;
 import com.esd.project.dto.SignupGoogleRequest;
 import com.esd.project.dto.SignupResponse;
 import com.esd.project.enums.LoginType;
@@ -53,7 +53,7 @@ public class AuthService {
 	}
 
 	@Transactional
-	public SignupResponse signup(SignupGoogleRequest request) {
+	public SignupResponse signup(SignupEmailRequest request) {
 		String email = normalizeEmail(request.email());
 		if (userRepository.existsByEmailIgnoreCase(email)) {
 			throw new ApiException("An account with this email already exists.", 400);
@@ -66,7 +66,7 @@ public class AuthService {
 				request.firstName().trim(),
 				request.lastName().trim(),
 				email,
-				RoleType.USER
+				RoleType.STUDENT
 		));
 		Account account = accountRepository.save(new Account(user));
 		EmailConnectionData emailData = new EmailConnectionData(passwordEncoder.encode(request.password()));
@@ -104,20 +104,43 @@ public class AuthService {
 				user.getEmail(),
 				user.getRole(),
 				jwtService.createAccessToken(user),
-				"Bearer",
 				JwtService.TOKEN_TTL_SECONDS,
 				"Login successful."
 		);
 	}
 
+	@Transactional(readOnly = true)
+	public LoginResponse googleLogin(SignupGoogleRequest request) {
+		GoogleIdTokenVerifier.GoogleIdentity identity = googleIdTokenVerifier.verify(request.idToken());
+		String email = normalizeEmail(identity.email());
+		Connection connection = connectionRepository
+				.findFirstByAccount_User_EmailIgnoreCaseAndType(email, LoginType.GOOGLE_OAUTH)
+				.orElseThrow(() -> new ApiException("Invalid Google sign-in.", 401));
+
+		if (!(connection.getData() instanceof GoogleOAuthConnectionData googleData)
+				|| !identity.subject().equals(googleData.subject())) {
+			throw new ApiException("Invalid Google sign-in.", 401);
+		}
+
+		User user = connection.getAccount().getUser();
+		return new LoginResponse(
+				user.getId(),
+				user.getEmail(),
+				user.getRole(),
+				jwtService.createAccessToken(user),
+				JwtService.TOKEN_TTL_SECONDS,
+				"Google login successful."
+		);
+	}
+
 	@Transactional
-	public LoginResponse googleLoginOrSignup(GoogleIdTokenRequest request) {
+	public LoginResponse googleLoginOrSignup(SignupGoogleRequest request) {
 		GoogleIdTokenVerifier.GoogleIdentity identity = googleIdTokenVerifier.verify(request.idToken());
 		String email = normalizeEmail(identity.email());
 
 		User user = userRepository.findByEmailIgnoreCase(email)
 				.orElseGet(() -> userRepository.save(new User(
-						identity.firstName(), identity.lastName(), email, RoleType.USER)));
+						identity.firstName(), identity.lastName(), email, RoleType.STUDENT)));
 		Account account = accountRepository.findByUser_EmailIgnoreCase(email)
 				.orElseGet(() -> accountRepository.save(new Account(user)));
 
@@ -138,7 +161,6 @@ public class AuthService {
 				user.getEmail(),
 				user.getRole(),
 				jwtService.createAccessToken(user),
-				"Bearer",
 				JwtService.TOKEN_TTL_SECONDS,
 				"Google sign-in successful."
 		);
