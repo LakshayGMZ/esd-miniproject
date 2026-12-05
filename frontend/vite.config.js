@@ -1,17 +1,20 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 
-// https://vite.dev/config/
-export default defineConfig({
-  devtools: {
-    // Remove this `apply` property to enable devtools for build as well
-    apply: 'serve',
-  },
-  plugins: [react()],
-  server: {
-    proxy: {
-      '/auth': 'http://localhost:8080',
-      '/courses': 'http://localhost:8080',
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, '.', 'VITE_')
+  const backendUrl = env.VITE_API_BASE_URL || 'http://localhost:8080'
+
+  return {
+    devtools: {
+      apply: 'serve',
     },
-  },
+    plugins: [react()],
+    server: {
+      proxy: {
+        '/auth': { target: backendUrl, changeOrigin: true },
+        '/courses': { target: backendUrl, changeOrigin: true },
+      },
+    },
+  }
 })

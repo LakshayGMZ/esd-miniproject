@@ -1,4 +1,5 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+const configuredApiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+const API_BASE = import.meta.env.DEV ? '' : configuredApiBase
 export const AUTHORIZATION_FAILURE_EVENT = 'academic-erp:authorization-failure'
 
 async function request(path, options = {}) {
