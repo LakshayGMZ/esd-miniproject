@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class JwtService {
 
-	public static final long TOKEN_TTL_SECONDS = 3600;
+	public static final long TOKEN_TTL_SECONDS = 3*3600;
 
 	private final JwtEncoder jwtEncoder;
 

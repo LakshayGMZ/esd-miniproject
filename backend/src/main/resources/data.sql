@@ -1,39 +1,3 @@
--- Migrate existing account data to the email-based account and connection model.
-UPDATE accounts AS a
-SET email = u.email
-FROM users AS u
-WHERE a.email IS NULL
-  AND NULLIF(to_jsonb(a) ->> 'user_id', '')::bigint = u.id;
-
-UPDATE users AS u
-SET role = COALESCE(NULLIF(to_jsonb(a) ->> 'role', ''), u.role, 'STUDENT')
-FROM accounts AS a
-WHERE a.email = u.email;
-
-UPDATE users
-SET role = 'STUDENT'
-WHERE role IS NULL;
-
-ALTER TABLE users ALTER COLUMN role SET NOT NULL;
-ALTER TABLE accounts ALTER COLUMN email SET NOT NULL;
-
-UPDATE users
-SET role = 'STUDENT'
-WHERE role = 'USER';
-
-INSERT INTO connections (account_email, type, data)
-SELECT email,
-       'EMAIL',
-       jsonb_build_object('kind', 'EMAIL', 'passwordHash', to_jsonb(accounts) ->> 'password_hash')
-FROM accounts
-WHERE NULLIF(to_jsonb(accounts) ->> 'password_hash', '') IS NOT NULL
-ON CONFLICT (account_email, type) DO NOTHING;
-
-ALTER TABLE accounts DROP COLUMN IF EXISTS username;
-ALTER TABLE accounts DROP COLUMN IF EXISTS password_hash;
-ALTER TABLE accounts DROP COLUMN IF EXISTS role;
-ALTER TABLE accounts DROP COLUMN IF EXISTS user_id;
-
 -- Seed initial data.
 INSERT INTO users (first_name, last_name, email, role)
 VALUES ('System', 'Administrator', 'admin@esd.local', 'ADMIN')
@@ -45,14 +9,6 @@ FROM users
 WHERE email = 'admin@esd.local'
 ON CONFLICT DO NOTHING;
 
--- Replace this placeholder with a securely encoded password hash before enabling authentication.
-INSERT INTO connections (account_email, type, data)
-VALUES (
-    'admin@esd.local',
-    'EMAIL',
-    '{"kind":"EMAIL","passwordHash":"REPLACE_WITH_BCRYPT_HASH"}'::jsonb
-)
-ON CONFLICT (account_email, type) DO NOTHING;
 
 INSERT INTO courses (course_code, name)
 VALUES
@@ -60,3 +16,57 @@ VALUES
     ('CS201', 'Data Structures and Algorithms'),
     ('CS301', 'Database Systems')
 ON CONFLICT DO NOTHING;
+
+INSERT INTO users (first_name, last_name, email, role)
+VALUES
+    ('Aarav', 'Sharma', 'aarav.sharma@example.test', 'STUDENT'),
+    ('Ananya', 'Iyer', 'ananya.iyer@example.test', 'STUDENT'),
+    ('Vihaan', 'Patel', 'vihaan.patel@example.test', 'STUDENT'),
+    ('Diya', 'Reddy', 'diya.reddy@example.test', 'STUDENT'),
+    ('Arjun', 'Nair', 'arjun.nair@example.test', 'STUDENT'),
+    ('Ishita', 'Gupta', 'ishita.gupta@example.test', 'STUDENT'),
+    ('Kabir', 'Mehta', 'kabir.mehta@example.test', 'STUDENT'),
+    ('Saanvi', 'Rao', 'saanvi.rao@example.test', 'STUDENT'),
+    ('Reyansh', 'Kulkarni', 'reyansh.kulkarni@example.test', 'STUDENT'),
+    ('Aditi', 'Banerjee', 'aditi.banerjee@example.test', 'STUDENT')
+ON CONFLICT (email) DO NOTHING;
+
+INSERT INTO enrollments (course_id, student_id)
+SELECT course.id, student.id
+FROM (VALUES
+    ('CS101', 'aarav.sharma@example.test'),
+    ('CS101', 'ananya.iyer@example.test'),
+    ('CS101', 'vihaan.patel@example.test'),
+    ('CS101', 'diya.reddy@example.test'),
+    ('CS101', 'arjun.nair@example.test'),
+    ('CS101', 'ishita.gupta@example.test'),
+    ('CS101', 'kabir.mehta@example.test'),
+    ('CS101', 'saanvi.rao@example.test'),
+    ('CS101', 'reyansh.kulkarni@example.test'),
+    ('CS101', 'aditi.banerjee@example.test'),
+    ('CS201', 'aarav.sharma@example.test'),
+    ('CS201', 'ananya.iyer@example.test'),
+    ('CS201', 'vihaan.patel@example.test'),
+    ('CS201', 'diya.reddy@example.test'),
+    ('CS201', 'ishita.gupta@example.test'),
+    ('CS201', 'kabir.mehta@example.test'),
+    ('CS201', 'saanvi.rao@example.test'),
+    ('CS301', 'ananya.iyer@example.test'),
+    ('CS301', 'vihaan.patel@example.test'),
+    ('CS301', 'arjun.nair@example.test'),
+    ('CS301', 'ishita.gupta@example.test'),
+    ('CS301', 'saanvi.rao@example.test'),
+    ('CS301', 'reyansh.kulkarni@example.test'),
+    ('CS301', 'aditi.banerjee@example.test')
+) AS seed(course_code, student_email)
+JOIN courses AS course ON course.course_code = seed.course_code
+JOIN users AS student ON student.email = seed.student_email AND student.role = 'STUDENT'
+ON CONFLICT (course_id, student_id) DO NOTHING;
+
+INSERT INTO teaches (course_id, faculty_id)
+SELECT course.id, faculty.id
+FROM courses AS course
+CROSS JOIN users AS faculty
+WHERE faculty.role = 'FACULTY'
+  AND NOT EXISTS (SELECT 1 FROM teaches)
+ON CONFLICT (course_id, faculty_id) DO NOTHING;
