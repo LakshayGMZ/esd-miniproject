@@ -1,14 +1,21 @@
 -- Seed initial data.
 INSERT INTO users (first_name, last_name, email, role)
-VALUES ('System', 'Administrator', 'admin@esd.local', 'ADMIN')
-ON CONFLICT DO NOTHING;
+VALUES
+    ('System', 'Administrator', 'admin@esd.local', 'ADMIN'),
+    ('Demo', 'Faculty', 'faculty@esd.local', 'FACULTY')
+ON CONFLICT (email) DO UPDATE SET role = EXCLUDED.role;
 
 INSERT INTO accounts (email)
-SELECT email
-FROM users
-WHERE email = 'admin@esd.local'
-ON CONFLICT DO NOTHING;
+VALUES
+    ('admin@esd.local'),
+    ('faculty@esd.local')
+ON CONFLICT (email) DO NOTHING;
 
+INSERT INTO connections (account_email, type, data)
+VALUES
+    ('admin@esd.local', 'EMAIL', '{"kind":"EMAIL","passwordHash":"$2y$12$ozK50YI4vww1t2UwTPIxQerxqXKnqiegX5tkfImwt877EliHKoYDu"}'::jsonb),
+    ('faculty@esd.local', 'EMAIL', '{"kind":"EMAIL","passwordHash":"$2y$12$TXczf/QDJ3WUeIOpUZyeAelZfsm5Ed0P.0CrRm7F5yNcQYO9QxMOO"}'::jsonb)
+ON CONFLICT (account_email, type) DO UPDATE SET data = EXCLUDED.data;
 
 INSERT INTO courses (course_code, name)
 VALUES
@@ -66,7 +73,7 @@ ON CONFLICT (course_id, student_id) DO NOTHING;
 INSERT INTO teaches (course_id, faculty_id)
 SELECT course.id, faculty.id
 FROM courses AS course
-CROSS JOIN users AS faculty
+JOIN users AS faculty ON faculty.email = 'faculty@esd.local'
 WHERE faculty.role = 'FACULTY'
-  AND NOT EXISTS (SELECT 1 FROM teaches)
+  AND course.course_code IN ('CS101', 'CS201', 'CS301')
 ON CONFLICT (course_id, faculty_id) DO NOTHING;
