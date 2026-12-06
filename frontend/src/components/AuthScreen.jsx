@@ -12,15 +12,32 @@ function loadGoogleIdentity() {
   if (window.google?.accounts?.id) return Promise.resolve()
   if (googleScriptPromise) return googleScriptPromise
 
+  const script = document.querySelector('script[data-google-identity]')
+  if (!script) return Promise.reject(new Error('Google sign-in script is missing.'))
+
   googleScriptPromise = new Promise((resolve, reject) => {
-    const script = document.createElement('script')
-    script.src = 'https://accounts.google.com/gsi/client'
-    script.async = true
-    script.defer = true
-    script.dataset.googleIdentity = 'true'
-    script.onload = resolve
-    script.onerror = () => reject(new Error('Google sign-in could not be loaded.'))
-    document.head.appendChild(script)
+    const cleanup = () => {
+      window.clearTimeout(timeout)
+      script.removeEventListener('load', handleLoad)
+      script.removeEventListener('error', handleError)
+    }
+    const handleLoad = () => {
+      cleanup()
+      if (window.google?.accounts?.id) resolve()
+      else reject(new Error('Google sign-in could not be initialized.'))
+    }
+    const handleError = () => {
+      cleanup()
+      reject(new Error('Google sign-in could not be loaded. Check the production CSP for accounts.google.com.'))
+    }
+    const timeout = window.setTimeout(() => {
+      cleanup()
+      reject(new Error('Timed out loading Google sign-in. Check the production CSP for accounts.google.com.'))
+    }, 10000)
+
+    script.addEventListener('load', handleLoad)
+    script.addEventListener('error', handleError)
+    if (window.google?.accounts?.id) handleLoad()
   })
 
   return googleScriptPromise
