@@ -1,4 +1,6 @@
-const configuredApiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+const configuredApiBase = (
+  import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/backend' : '')
+).replace(/\/$/, '')
 const API_BASE = import.meta.env.DEV ? '' : configuredApiBase
 export const AUTHORIZATION_FAILURE_EVENT = 'academic-erp:authorization-failure'
 
@@ -62,6 +64,13 @@ export function signupWithGoogle(idToken) {
   return request('/auth/signup/google', {
     method: 'POST',
     body: JSON.stringify({ idToken }),
+  })
+}
+
+export function exchangeGoogleRedirectCode(code) {
+  return request('/auth/google/exchange', {
+    method: 'POST',
+    body: JSON.stringify({ code }),
   })
 }
 

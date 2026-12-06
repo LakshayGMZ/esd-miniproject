@@ -1,10 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  loginWithEmail,
-  loginWithGoogle,
-  signupWithEmail,
-  signupWithGoogle,
-} from '../api.js'
+import { useEffect, useRef, useState } from 'react'
+import { loginWithEmail, signupWithEmail } from '../api.js'
 
 let googleScriptPromise
 
@@ -43,7 +38,7 @@ function loadGoogleIdentity() {
   return googleScriptPromise
 }
 
-function AuthScreen({ onAuthenticated }) {
+function AuthScreen({ onAuthenticated, initialError = '' }) {
   const [mode, setMode] = useState('login')
   const [form, setForm] = useState({
     firstName: '',
@@ -52,32 +47,12 @@ function AuthScreen({ onAuthenticated }) {
     password: '',
   })
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(initialError)
   const googleButton = useRef(null)
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() || ''
-
-  const handleGoogleCredential = useCallback(async (idToken) => {
-    setPending(true)
-    setError('')
-    try {
-      let response
-      if (mode === 'login') {
-        try {
-          response = await loginWithGoogle(idToken)
-        } catch (loginError) {
-          if (loginError.message !== 'Invalid Google sign-in.') throw loginError
-          response = await signupWithGoogle(idToken)
-        }
-      } else {
-        response = await signupWithGoogle(idToken)
-      }
-      onAuthenticated(response)
-    } catch (requestError) {
-      setError(requestError.message || 'Google sign-in failed. Please try again.')
-    } finally {
-      setPending(false)
-    }
-  }, [mode, onAuthenticated])
+  const backendBase = import.meta.env.VITE_API_BASE_URL
+    || (import.meta.env.PROD ? '/backend' : 'http://localhost:8080')
+  const backendUrl = new URL(backendBase, window.location.origin).toString().replace(/\/+$/, '')
 
   useEffect(() => {
     let active = true
@@ -90,11 +65,8 @@ function AuthScreen({ onAuthenticated }) {
 
         window.google.accounts.id.initialize({
           client_id: googleClientId,
-          callback: (response) => {
-            if (response.credential) {
-              void handleGoogleCredential(response.credential)
-            }
-          },
+          ux_mode: 'redirect',
+          login_uri: `${backendUrl}/auth/google/redirect/${mode}`,
         })
         window.google.accounts.id.renderButton(buttonElement, {
           theme: 'outline',
@@ -112,7 +84,7 @@ function AuthScreen({ onAuthenticated }) {
       active = false
       buttonElement.replaceChildren()
     }
-  }, [googleClientId, handleGoogleCredential, mode])
+  }, [backendUrl, googleClientId, mode])
 
   function updateField(event) {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
@@ -253,18 +225,6 @@ function AuthScreen({ onAuthenticated }) {
         ) : (
           <p className="setup-note">
             Google sign-in needs <code>VITE_GOOGLE_CLIENT_ID</code> in the frontend environment.
-          </p>
-        )}
-        {googleClientId && !isSignup && (
-          <p className="setup-note signup-note">
-            First-time Google sign-in links your verified Google account to an existing ERP account,
-            or creates a student account if none exists.
-          </p>
-        )}
-        {isSignup && (
-          <p className="setup-note signup-note">
-            New accounts are created with student access. Faculty and admin roles are assigned by
-            your institution.
           </p>
         )}
       </section>

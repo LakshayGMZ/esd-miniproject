@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/backend/:path*",
+      "destination": "https://esd-miniproject.onrender.com/:path*"
+    }
+  ]
+}

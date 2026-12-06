@@ -55,7 +55,7 @@ public class SecurityConfig {
 	) {
 		CorsConfiguration configuration = new CorsConfiguration();
 		configuration.setAllowedOrigins(Arrays.stream(allowedOrigins.split(","))
-					.map(String::trim)
+					.map(SecurityConfig::normalizeOrigin)
 					.filter(origin -> !origin.isEmpty())
 					.toList());
 		configuration.setAllowedMethods(List.of("GET", "POST", "PATCH", "OPTIONS"));
@@ -65,7 +65,23 @@ public class SecurityConfig {
 
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 		source.registerCorsConfiguration("/**", configuration);
-		return source;
+		return request -> {
+			// GIS uses top-level form redirects here; AuthController validates Origin and CSRF.
+			String path = request.getRequestURI();
+			if (path.endsWith("/auth/google/redirect/login")
+					|| path.endsWith("/auth/google/redirect/signup")) {
+				return null;
+			}
+			return source.getCorsConfiguration(request);
+		};
+	}
+
+	private static String normalizeOrigin(String origin) {
+		String normalized = origin.trim();
+		while (normalized.endsWith("/")) {
+			normalized = normalized.substring(0, normalized.length() - 1);
+		}
+		return normalized;
 	}
 
 	@Bean

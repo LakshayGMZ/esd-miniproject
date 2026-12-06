@@ -50,7 +50,7 @@ public class AuthController {
 		this.handoffService = handoffService;
 		this.frontendUrl = frontendUrl;
 		this.allowedOrigins = Arrays.stream(allowedOrigins.split(","))
-				.map(String::trim)
+				.map(AuthController::normalizeOrigin)
 				.filter(origin -> !origin.isEmpty())
 				.toList();
 	}
@@ -107,7 +107,7 @@ public class AuthController {
 			String origin,
 			boolean signup
 	) {
-		if (!allowedOrigins.contains(origin) || !hasValidCsrfToken(formCsrfToken, cookieCsrfToken)) {
+		if (!isValidGoogleRedirectRequest(formCsrfToken, cookieCsrfToken, origin)) {
 			return redirectToFrontend("google_error", "sign_in_failed");
 		}
 
@@ -143,12 +143,39 @@ public class AuthController {
 				.build();
 	}
 
+	private static String normalizeOrigin(String origin) {
+		if (origin == null) return "";
+		String normalized = origin.trim();
+		while (normalized.endsWith("/")) {
+			normalized = normalized.substring(0, normalized.length() - 1);
+		}
+		return normalized;
+	}
+
+	private boolean isValidGoogleRedirectRequest(String formToken, String cookieToken, String origin) {
+		if (formToken == null || formToken.isBlank()) return false;
+
+		String normalizedOrigin = normalizeOrigin(origin);
+		if (normalizedOrigin.isEmpty() || "null".equalsIgnoreCase(normalizedOrigin)) {
+			return hasMatchingCsrfPair(formToken, cookieToken);
+		}
+		return allowedOrigins.contains(normalizedOrigin) && hasValidCsrfToken(formToken, cookieToken);
+	}
+
 	private static boolean hasValidCsrfToken(String formToken, String cookieToken) {
 		if (formToken == null || formToken.isBlank()) return false;
 		if (cookieToken == null || cookieToken.isBlank()) return true;
+		return tokensMatch(formToken, cookieToken);
+	}
+
+	private static boolean hasMatchingCsrfPair(String formToken, String cookieToken) {
+		return cookieToken != null && !cookieToken.isBlank() && tokensMatch(formToken, cookieToken);
+	}
+
+	private static boolean tokensMatch(String first, String second) {
 		return MessageDigest.isEqual(
-				formToken.getBytes(StandardCharsets.UTF_8),
-				cookieToken.getBytes(StandardCharsets.UTF_8)
+				first.getBytes(StandardCharsets.UTF_8),
+				second.getBytes(StandardCharsets.UTF_8)
 		);
 	}
 }
