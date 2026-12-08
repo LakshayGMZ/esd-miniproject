@@ -207,7 +207,8 @@
 }
 
 .form-error,
-.workspace-error {
+.workspace-error,
+.authorization-alert {
   margin: 0;
   border: 1px solid #edc8c3;
   border-radius: 7px;

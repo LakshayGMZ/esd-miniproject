@@ -1,37 +1,16 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import AuthScreen from './components/AuthScreen.jsx'
 import CourseWorkspace from './components/CourseWorkspace.jsx'
 import StudentAccessPage from './components/StudentAccessPage.jsx'
 import { AUTHORIZATION_FAILURE_EVENT } from './api.js'
 import './App.css'
 
-const STUDENT_ACCESS_KEY = 'academic-erp-student-access'
-
-function readStudentAccess() {
-  try {
-    const stored = sessionStorage.getItem(STUDENT_ACCESS_KEY)
-    return stored ? JSON.parse(stored) : null
-  } catch {
-    return null
-  }
-}
+const SESSION_KEY = 'esd-data'
 
 function readSession() {
   try {
-    const stored = sessionStorage.getItem('academic-erp-session')
-    if (!stored) return null
-
-    const session = JSON.parse(stored)
-    if (!session || typeof session !== 'object' || !session.accessToken) {
-      sessionStorage.removeItem('academic-erp-session')
-      return null
-    }
-
-    if (Object.hasOwn(session, 'role')) {
-      delete session.role
-      sessionStorage.setItem('academic-erp-session', JSON.stringify(session))
-    }
-    return session
+    const session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null')
+    return session?.accessToken ? session : null
   } catch {
     return null
   }
@@ -39,33 +18,41 @@ function readSession() {
 
 function App() {
   const [session, setSession] = useState(readSession)
-  const [studentAccess, setStudentAccess] = useState(readStudentAccess)
   const [googleRedirectPending, setGoogleRedirectPending] = useState(() => {
     const params = new URLSearchParams(window.location.hash.slice(1))
     return params.has('access_token') || params.get('role') === 'STUDENT' || params.has('google_error')
   })
   const [googleRedirectError, setGoogleRedirectError] = useState('')
+  const [authorizationAlert, setAuthorizationAlert] = useState('')
 
-  const handleAuthenticated = useCallback((response) => {
+  function handleAuthenticated(response) {
+    const name = response.name || [response.firstName, response.lastName].filter(Boolean).join(' ')
     const nextSession = {
       email: response.email,
       accessToken: response.accessToken,
+      role: response.role,
+      name: name && name !== response.email ? name : 'Student',
     }
-    sessionStorage.setItem('academic-erp-session', JSON.stringify(nextSession))
+    localStorage.setItem(SESSION_KEY, JSON.stringify(nextSession))
     setSession(nextSession)
-  }, [])
+  }
 
-  const handleSignOut = useCallback(() => {
-    sessionStorage.removeItem('academic-erp-session')
-    sessionStorage.removeItem(STUDENT_ACCESS_KEY)
+  function handleSignOut() {
+    localStorage.removeItem(SESSION_KEY)
     setSession(null)
-    setStudentAccess(null)
-  }, [])
+  }
 
   useEffect(() => {
-    window.addEventListener(AUTHORIZATION_FAILURE_EVENT, handleSignOut)
-    return () => window.removeEventListener(AUTHORIZATION_FAILURE_EVENT, handleSignOut)
-  }, [handleSignOut])
+    function handleAuthorizationFailure(event) {
+      if (event.detail?.status === 403) {
+        setAuthorizationAlert('You are not authorized to do this operation.')
+      }
+      handleSignOut()
+    }
+
+    window.addEventListener(AUTHORIZATION_FAILURE_EVENT, handleAuthorizationFailure)
+    return () => window.removeEventListener(AUTHORIZATION_FAILURE_EVENT, handleAuthorizationFailure)
+  })
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.hash.slice(1))
@@ -91,23 +78,11 @@ function App() {
       return
     }
 
-    if (role === 'STUDENT') {
-      const student = { name: name || email || 'Student', email: email || '' }
-      Promise.resolve().then(() => {
-        sessionStorage.removeItem('academic-erp-session')
-        sessionStorage.setItem(STUDENT_ACCESS_KEY, JSON.stringify(student))
-        setSession(null)
-        setStudentAccess(student)
-        setGoogleRedirectPending(false)
-      })
-      return
-    }
-
     Promise.resolve().then(() => {
-      handleAuthenticated({ accessToken, email })
+      handleAuthenticated({ accessToken, email, role, name })
       setGoogleRedirectPending(false)
     })
-  }, [handleAuthenticated, handleSignOut])
+  }, [])
 
   if (googleRedirectPending) {
     return (
@@ -121,21 +96,23 @@ function App() {
     )
   }
 
-  if (studentAccess) {
+
+  if (!session) {
     return (
-      <StudentAccessPage
-        name={studentAccess.name}
-        email={studentAccess.email}
-        onBackToSignIn={handleSignOut}
-      />
+      <>
+        {authorizationAlert && (
+          <div className="authorization-alert" role="alert">
+            {authorizationAlert}
+          </div>
+        )}
+        <AuthScreen onAuthenticated={handleAuthenticated} initialError={googleRedirectError} />
+      </>
     )
   }
 
-  if (!session) {
-    return <AuthScreen onAuthenticated={handleAuthenticated} initialError={googleRedirectError} />
-  }
-
-  return <CourseWorkspace session={session} onSignOut={handleSignOut} />
+  return session.role === 'STUDENT'
+    ? <StudentAccessPage name={session.name} email={session.email} onBackToSignIn={handleSignOut} />
+    : <CourseWorkspace session={session} onSignOut={handleSignOut} />
 }
 
 export default App

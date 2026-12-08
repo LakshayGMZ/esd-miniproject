@@ -23,7 +23,9 @@ async function request(path, options = {}) {
   if (!response.ok) {
     const payload = await response.json().catch(() => null)
     if (token && (response.status === 401 || response.status === 403)) {
-      window.dispatchEvent(new Event(AUTHORIZATION_FAILURE_EVENT))
+      window.dispatchEvent(new CustomEvent(AUTHORIZATION_FAILURE_EVENT, {
+        detail: { status: response.status },
+      }))
     }
     const message =
       response.status === 403
