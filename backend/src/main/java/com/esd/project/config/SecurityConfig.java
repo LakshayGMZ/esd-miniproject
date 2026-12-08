@@ -3,18 +3,21 @@ package com.esd.project.config;
 import java.util.Arrays;
 import java.util.List;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import com.esd.project.service.GoogleOAuth2SuccessHandler;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -27,16 +30,20 @@ public class SecurityConfig {
 	@Bean
 	public SecurityFilterChain securityFilterChain(
 			HttpSecurity http,
-			JwtAuthenticationConverter jwtAuthenticationConverter
+			JwtAuthenticationConverter jwtAuthenticationConverter,
+			ObjectProvider<ClientRegistrationRepository> clientRegistrationRepository,
+			GoogleOAuth2SuccessHandler googleOAuth2SuccessHandler
 	) throws Exception {
-		return http
+		http
 				.cors(Customizer.withDefaults())
 				.csrf(AbstractHttpConfigurer::disable)
-				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(
 								"/",
 							"/auth/**",
+							"/oauth2/**",
+							"/login/oauth2/**",
 							"/swagger-ui.html",
 							"/swagger-ui/**",
 							"/v3/api-docs/**"
@@ -45,8 +52,16 @@ public class SecurityConfig {
 				.formLogin(AbstractHttpConfigurer::disable)
 				.httpBasic(AbstractHttpConfigurer::disable)
 				.oauth2ResourceServer(oauth2 -> oauth2
-						.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
-				.build();
+						.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
+
+		if (clientRegistrationRepository.getIfAvailable() != null) {
+			http.oauth2Login(oauth2 -> oauth2
+					.successHandler(googleOAuth2SuccessHandler)
+					.failureHandler((request, response, exception) ->
+							googleOAuth2SuccessHandler.onFailure(request, response)));
+		}
+
+		return http.build();
 	}
 
 	@Bean
@@ -65,15 +80,7 @@ public class SecurityConfig {
 
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 		source.registerCorsConfiguration("/**", configuration);
-		return request -> {
-			// GIS uses top-level form redirects here; AuthController validates Origin and CSRF.
-			String path = request.getRequestURI();
-			if (path.endsWith("/auth/google/redirect/login")
-					|| path.endsWith("/auth/google/redirect/signup")) {
-				return null;
-			}
-			return source.getCorsConfiguration(request);
-		};
+		return source::getCorsConfiguration;
 	}
 
 	private static String normalizeOrigin(String origin) {

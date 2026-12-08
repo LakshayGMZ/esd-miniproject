@@ -58,13 +58,5 @@ CREATE TABLE IF NOT EXISTS teaches (
     CONSTRAINT fk_teaches_faculty FOREIGN KEY (faculty_id) REFERENCES users (id)
 );
 
-CREATE TABLE IF NOT EXISTS google_login_handoffs (
-    code_hash VARCHAR(64) PRIMARY KEY,
-    user_id BIGINT NOT NULL,
-    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    CONSTRAINT fk_google_login_handoffs_user FOREIGN KEY (user_id) REFERENCES users (id)
-);
-
 CREATE INDEX IF NOT EXISTS idx_enrollments_student_id ON enrollments (student_id);
 CREATE INDEX IF NOT EXISTS idx_teaches_faculty_id ON teaches (faculty_id);
-CREATE INDEX IF NOT EXISTS idx_google_login_handoffs_expires_at ON google_login_handoffs (expires_at);

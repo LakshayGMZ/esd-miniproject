@@ -6,7 +6,7 @@ import java.util.Locale;
 import com.esd.project.dto.LoginRequest;
 import com.esd.project.dto.LoginResponse;
 import com.esd.project.dto.SignupEmailRequest;
-import com.esd.project.dto.SignupGoogleRequest;
+
 import com.esd.project.dto.SignupResponse;
 import com.esd.project.enums.LoginType;
 import com.esd.project.enums.RoleType;
@@ -109,33 +109,9 @@ public class AuthService {
 		);
 	}
 
-	@Transactional(readOnly = true)
-	public LoginResponse googleLogin(SignupGoogleRequest request) {
-		GoogleIdTokenVerifier.GoogleIdentity identity = googleIdTokenVerifier.verify(request.idToken());
-		String email = normalizeEmail(identity.email());
-		Connection connection = connectionRepository
-				.findFirstByAccount_User_EmailIgnoreCaseAndType(email, LoginType.GOOGLE_OAUTH)
-				.orElseThrow(() -> new ApiException("Invalid Google sign-in.", 401));
-
-		if (!(connection.getData() instanceof GoogleOAuthConnectionData googleData)
-				|| !identity.subject().equals(googleData.subject())) {
-			throw new ApiException("Invalid Google sign-in.", 401);
-		}
-
-		User user = connection.getAccount().getUser();
-		return new LoginResponse(
-				user.getId(),
-				user.getEmail(),
-				user.getRole(),
-				jwtService.createAccessToken(user),
-				JwtService.TOKEN_TTL_SECONDS,
-				"Google login successful."
-		);
-	}
-
 	@Transactional
-	public LoginResponse googleLoginOrSignup(SignupGoogleRequest request) {
-		GoogleIdTokenVerifier.GoogleIdentity identity = googleIdTokenVerifier.verify(request.idToken());
+	public LoginResponse googleSignIn(String idToken) {
+		GoogleIdTokenVerifier.GoogleIdentity identity = googleIdTokenVerifier.verify(idToken);
 		String email = normalizeEmail(identity.email());
 
 		User user = userRepository.findByEmailIgnoreCase(email)
