@@ -53,26 +53,6 @@ export function signupWithEmail(details) {
   })
 }
 
-export function loginWithGoogle(idToken) {
-  return request('/auth/login/google', {
-    method: 'POST',
-    body: JSON.stringify({ idToken }),
-  })
-}
-
-export function signupWithGoogle(idToken) {
-  return request('/auth/signup/google', {
-    method: 'POST',
-    body: JSON.stringify({ idToken }),
-  })
-}
-
-export function exchangeGoogleRedirectCode(code) {
-  return request('/auth/google/exchange', {
-    method: 'POST',
-    body: JSON.stringify({ code }),
-  })
-}
 
 export function getCourses(token) {
   return request('/courses', { token })

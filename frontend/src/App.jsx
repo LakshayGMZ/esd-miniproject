@@ -1,11 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
 import AuthScreen from './components/AuthScreen.jsx'
 import CourseWorkspace from './components/CourseWorkspace.jsx'
-import {
-  AUTHORIZATION_FAILURE_EVENT,
-  exchangeGoogleRedirectCode,
-} from './api.js'
+import StudentAccessPage from './components/StudentAccessPage.jsx'
+import { AUTHORIZATION_FAILURE_EVENT } from './api.js'
 import './App.css'
+
+const STUDENT_ACCESS_KEY = 'academic-erp-student-access'
+
+function readStudentAccess() {
+  try {
+    const stored = sessionStorage.getItem(STUDENT_ACCESS_KEY)
+    return stored ? JSON.parse(stored) : null
+  } catch {
+    return null
+  }
+}
 
 function readSession() {
   try {
@@ -30,9 +39,10 @@ function readSession() {
 
 function App() {
   const [session, setSession] = useState(readSession)
+  const [studentAccess, setStudentAccess] = useState(readStudentAccess)
   const [googleRedirectPending, setGoogleRedirectPending] = useState(() => {
-    const params = new URLSearchParams(window.location.search)
-    return params.has('google_code') || params.has('google_error')
+    const params = new URLSearchParams(window.location.hash.slice(1))
+    return params.has('access_token') || params.get('role') === 'STUDENT' || params.has('google_error')
   })
   const [googleRedirectError, setGoogleRedirectError] = useState('')
 
@@ -47,7 +57,9 @@ function App() {
 
   const handleSignOut = useCallback(() => {
     sessionStorage.removeItem('academic-erp-session')
+    sessionStorage.removeItem(STUDENT_ACCESS_KEY)
     setSession(null)
+    setStudentAccess(null)
   }, [])
 
   useEffect(() => {
@@ -56,15 +68,18 @@ function App() {
   }, [handleSignOut])
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const code = params.get('google_code')
+    const params = new URLSearchParams(window.location.hash.slice(1))
+    const accessToken = params.get('access_token')
+    const role = params.get('role')
+    const email = params.get('email')
+    const name = params.get('name')
     const failed = params.has('google_error')
-    if (!code && !failed) return
+    if (!accessToken && role !== 'STUDENT' && !failed) return
 
     window.history.replaceState(
       window.history.state,
       '',
-      `${window.location.pathname}${window.location.hash}`,
+      `${window.location.pathname}${window.location.search}`,
     )
 
     if (failed) {
@@ -76,13 +91,22 @@ function App() {
       return
     }
 
-    exchangeGoogleRedirectCode(code)
-      .then(handleAuthenticated)
-      .catch((error) => {
-        handleSignOut()
-        setGoogleRedirectError(error.message || 'Google sign-in could not be completed.')
+    if (role === 'STUDENT') {
+      const student = { name: name || email || 'Student', email: email || '' }
+      Promise.resolve().then(() => {
+        sessionStorage.removeItem('academic-erp-session')
+        sessionStorage.setItem(STUDENT_ACCESS_KEY, JSON.stringify(student))
+        setSession(null)
+        setStudentAccess(student)
+        setGoogleRedirectPending(false)
       })
-      .finally(() => setGoogleRedirectPending(false))
+      return
+    }
+
+    Promise.resolve().then(() => {
+      handleAuthenticated({ accessToken, email })
+      setGoogleRedirectPending(false)
+    })
   }, [handleAuthenticated, handleSignOut])
 
   if (googleRedirectPending) {
@@ -94,6 +118,16 @@ function App() {
         </div>
         <p className="auth-footer">Completing Google sign-in…</p>
       </main>
+    )
+  }
+
+  if (studentAccess) {
+    return (
+      <StudentAccessPage
+        name={studentAccess.name}
+        email={studentAccess.email}
+        onBackToSignIn={handleSignOut}
+      />
     )
   }
 

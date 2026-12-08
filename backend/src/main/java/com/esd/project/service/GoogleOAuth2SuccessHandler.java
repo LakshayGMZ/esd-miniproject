@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
+import com.esd.project.enums.RoleType;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -39,7 +40,15 @@ public class GoogleOAuth2SuccessHandler implements AuthenticationSuccessHandler 
 			if (!(authentication.getPrincipal() instanceof OidcUser oidcUser)) {
 				throw new IllegalStateException("Google did not return an OpenID Connect user.");
 			}
+
 			var login = authService.googleSignIn(oidcUser.getIdToken().getTokenValue());
+			if (login.role() == RoleType.STUDENT) {
+				String fragment = "role=STUDENT&name=" + encode(userName(oidcUser, login.email()))
+						+ "&email=" + encode(login.email());
+				redirect(response, fragment);
+				return;
+			}
+
 			String fragment = "access_token=" + encode(login.accessToken())
 					+ "&email=" + encode(login.email());
 			redirect(response, fragment);
@@ -65,6 +74,17 @@ public class GoogleOAuth2SuccessHandler implements AuthenticationSuccessHandler 
 		response.setHeader("Pragma", "no-cache");
 		response.setStatus(HttpServletResponse.SC_SEE_OTHER);
 		response.setHeader("Location", destination);
+	}
+
+	private static String userName(OidcUser user, String email) {
+		String name = user.getClaimAsString("name");
+		if (name == null || name.isBlank()) {
+			String firstName = user.getClaimAsString("given_name");
+			String lastName = user.getClaimAsString("family_name");
+			name = ((firstName == null ? "" : firstName) + " "
+					+ (lastName == null ? "" : lastName)).trim();
+		}
+		return name.isBlank() ? email : name;
 	}
 
 	private static String encode(String value) {

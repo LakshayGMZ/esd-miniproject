@@ -249,6 +249,29 @@
   text-align: center;
 }
 
+.student-identity {
+  display: grid;
+  gap: 14px;
+  margin: 22px 0 6px;
+}
+
+.student-identity div {
+  display: grid;
+  gap: 4px;
+}
+
+.student-identity dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.student-identity dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
 .setup-note code {
   border-radius: 4px;
   padding: 2px 4px;

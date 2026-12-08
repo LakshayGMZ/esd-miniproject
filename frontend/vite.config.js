@@ -14,6 +14,7 @@ export default defineConfig(({ mode }) => {
       proxy: {
         '/auth': { target: backendUrl, changeOrigin: true },
         '/courses': { target: backendUrl, changeOrigin: true },
+        '/oauth2': { target: backendUrl, changeOrigin: true },
       },
     },
   }

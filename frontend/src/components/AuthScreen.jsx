@@ -1,42 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { loginWithEmail, signupWithEmail } from '../api.js'
-
-let googleScriptPromise
-
-function loadGoogleIdentity() {
-  if (window.google?.accounts?.id) return Promise.resolve()
-  if (googleScriptPromise) return googleScriptPromise
-
-  const script = document.querySelector('script[data-google-identity]')
-  if (!script) return Promise.reject(new Error('Google sign-in script is missing.'))
-
-  googleScriptPromise = new Promise((resolve, reject) => {
-    const cleanup = () => {
-      window.clearTimeout(timeout)
-      script.removeEventListener('load', handleLoad)
-      script.removeEventListener('error', handleError)
-    }
-    const handleLoad = () => {
-      cleanup()
-      if (window.google?.accounts?.id) resolve()
-      else reject(new Error('Google sign-in could not be initialized.'))
-    }
-    const handleError = () => {
-      cleanup()
-      reject(new Error('Google sign-in could not be loaded. Check the production CSP for accounts.google.com.'))
-    }
-    const timeout = window.setTimeout(() => {
-      cleanup()
-      reject(new Error('Timed out loading Google sign-in. Check the production CSP for accounts.google.com.'))
-    }, 10000)
-
-    script.addEventListener('load', handleLoad)
-    script.addEventListener('error', handleError)
-    if (window.google?.accounts?.id) handleLoad()
-  })
-
-  return googleScriptPromise
-}
 
 function AuthScreen({ onAuthenticated, initialError = '' }) {
   const [mode, setMode] = useState('login')
@@ -48,43 +11,10 @@ function AuthScreen({ onAuthenticated, initialError = '' }) {
   })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(initialError)
-  const googleButton = useRef(null)
-  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() || ''
-  const backendBase = import.meta.env.VITE_API_BASE_URL
-    || (import.meta.env.PROD ? '/backend' : 'http://localhost:8080')
-  const backendUrl = new URL(backendBase, window.location.origin).toString().replace(/\/+$/, '')
-
-  useEffect(() => {
-    let active = true
-    const buttonElement = googleButton.current
-    if (!googleClientId || !buttonElement) return undefined
-
-    loadGoogleIdentity()
-      .then(() => {
-        if (!active) return
-
-        window.google.accounts.id.initialize({
-          client_id: googleClientId,
-          ux_mode: 'redirect',
-          login_uri: `${backendUrl}/auth/google/redirect/${mode}`,
-        })
-        window.google.accounts.id.renderButton(buttonElement, {
-          theme: 'outline',
-          size: 'large',
-          shape: 'rectangular',
-          text: mode === 'login' ? 'signin_with' : 'signup_with',
-          width: Math.min(360, Math.max(240, buttonElement.clientWidth)),
-        })
-      })
-      .catch((loadError) => {
-        if (active) setError(loadError.message)
-      })
-
-    return () => {
-      active = false
-      buttonElement.replaceChildren()
-    }
-  }, [backendUrl, googleClientId, mode])
+  const googleOAuthEnabled = import.meta.env.VITE_GOOGLE_OAUTH_ENABLED === 'true'
+  const googleAuthPath = import.meta.env.DEV
+    ? '/oauth2/authorization/google'
+    : `${(import.meta.env.VITE_API_BASE_URL || '/backend').replace(/\/$/, '')}/oauth2/authorization/google`
 
   function updateField(event) {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
@@ -220,11 +150,13 @@ function AuthScreen({ onAuthenticated, initialError = '' }) {
         </form>
 
         <div className="auth-divider"><span>or continue with</span></div>
-        {googleClientId ? (
-          <div className="google-button" ref={googleButton} />
+        {googleOAuthEnabled ? (
+          <a className="button button-quiet google-button" href={googleAuthPath}>
+            Continue with Google
+          </a>
         ) : (
           <p className="setup-note">
-            Google sign-in needs <code>VITE_GOOGLE_CLIENT_ID</code> in the frontend environment.
+            Google sign-in is disabled. Set <code>VITE_GOOGLE_OAUTH_ENABLED=true</code> in the frontend environment.
           </p>
         )}
       </section>
